@@ -1,0 +1,592 @@
+import { useState, useEffect, useCallback } from "react";
+
+/* ─── GHOST RESULTS ─── */
+const GHOST_RESULTS = {
+  "The Passive-Aggressive Poltergeist": {
+    emoji: "🫠",
+    color: "#A8E6CF",
+    stats: { pettiness: 95, drama: 30, patience: 92, dread: 20, menace: 78 },
+    tagline: "Plausible deniability as an art form.",
+    scienceNote:
+      "Subjects in this quadrant exhibit high impulse suppression paired with extreme grudge retention. Researchers describe their haunting methodology as 'emotionally surgical.' On the Spectral Pettiness Index, this type scores in the 99th percentile while maintaining total deniability — a combination researchers have termed 'the thermostat strategy.' When interviewed, housemates of suspected Passive-Aggressive Poltergeists consistently report: 'Nothing is technically wrong, but everything feels slightly off.' One documented case involved a full year of a ghost moving a single chair two inches to the left every morning. The subject eventually moved out. The ghost followed.",
+  },
+  "The Melancholy Apparition": {
+    emoji: "🌧️",
+    color: "#7EB8DA",
+    stats: { pettiness: 12, drama: 35, patience: 88, dread: 95, menace: 15 },
+    tagline: "Not here to scare you. Just here.",
+    scienceNote:
+      "This spectral profile scores highest on the Wistfulness Index (WI) and lowest on Malicious Intent (MI). Often mistaken for 'a draft' or 'seasonal depression.' Notably, this is the only ghost type that has been formally petitioned to stay by the people it haunts. Field researchers have observed that rooms occupied by Melancholy Apparitions experience a measurable increase in 'unnamed longing' and a 23% uptick in residents journaling before bed. One researcher noted: 'The subject didn't seem to want anything from the living. They just wanted to be in the same room as someone.' The research team requested a break after this observation.",
+  },
+  "The Ghost of Grudges Past": {
+    emoji: "🔥",
+    color: "#FF6B6B",
+    stats: { pettiness: 90, drama: 97, patience: 15, dread: 25, menace: 85 },
+    tagline: "Every cabinet in the kitchen. Simultaneously. Over lasagna.",
+    scienceNote:
+      "Peak readings on both the Spectral Drama Scale (SDS) and the Pettiness Quotient (PQ). This ghost type accounts for 78% of all 'unexplained phenomena' that turn out to have extremely explainable emotional origins. Researchers note that the gap between the severity of the haunting and the pettiness of the original grievance is the widest of any spectral type — by a considerable margin. One documented case involved six months of nightly cabinet-slamming traced back to an unreturned Tupperware container (estimated value: $4.99). Another subject caused a house-wide electrical surge because a dinner guest once described their risotto as 'interesting.' The researchers would like it on the record that the risotto was, in fact, excellent.",
+  },
+  "The Main Character Ghost": {
+    emoji: "🖤",
+    color: "#C4B5FD",
+    stats: { pettiness: 40, drama: 93, patience: 60, dread: 90, menace: 55 },
+    tagline: "A silhouette in a thunderstorm. On purpose.",
+    scienceNote:
+      "Researchers note that Main Character Ghosts are the only spectral type that actively curates their own aesthetic. Scored highest on the Narrative Self-Importance Index (NSI) by a statistically significant margin. Unlike other dramatic types, this ghost does not haunt people so much as haunt in their general vicinity, expecting the living to piece together the lore on their own. Three separate Reddit threads have been traced to a single Main Character Ghost who was, quote, 'just standing there being devastating.' Researchers attempted to interview the subject but were told, through a series of cryptic piano notes, that 'the story would reveal itself in time.' It has been four years. The story has not revealed itself.",
+  },
+};
+
+/* ─── STORY TREE (longer, 4-5 steps) ─── */
+const STORY_TREE = {
+  start: {
+    scene: "You have died.",
+    detail: "The details aren't important (fine — it was embarrassing, but we're not getting into it). Point is: you're a ghost now. You're standing in what appears to be a house. It's nighttime. Someone is asleep upstairs. What's your opening move?",
+    choices: [
+      { text: "Gently flicker one lightbulb. Just one. See if they notice.", dx: -1, dy: 0, next: "flicker" },
+      { text: "SLAM the front door so hard a picture frame falls off the wall.", dx: 1, dy: 0, next: "slam" },
+      { text: "Just... stand in the corner of their bedroom and watch them sleep.", dx: 0, dy: 1, next: "watch" },
+      { text: "Rearrange their fridge magnets to spell something unsettling.", dx: 0, dy: -1, next: "magnets" },
+    ],
+  },
+
+  /* ── FLICKER BRANCH ── */
+  flicker: {
+    scene: "The lightbulb flickers. They stir. Roll over. Go back to sleep.",
+    detail: "Interesting. You're patient. But the night is young and you have eternity. You drift into the kitchen and notice they left dishes in the sink. Gross. What now?",
+    choices: [
+      { text: "Wash the dishes. Leave them confused and slightly grateful.", dx: -1, dy: 1, next: "helpful_ghost" },
+      { text: "Stack every dish into an impossibly tall tower. When they wake up, chaos.", dx: 1, dy: -1, next: "petty_chaos" },
+      { text: "Leave a single clean plate on the counter with a fork placed at an unsettling angle.", dx: -1, dy: -1, next: "subtle_menace" },
+    ],
+  },
+
+  /* ── SLAM BRANCH ── */
+  slam: {
+    scene: "The door SLAMS. The picture frame SHATTERS. They bolt upright in bed, heart pounding.",
+    detail: "You've made an impression. They're terrified. They turn on every light in the house and stand in the kitchen holding a spatula like a weapon. What do you do with this power?",
+    choices: [
+      { text: "Turn all the lights off. At once. Let them sit in the dark.", dx: 1, dy: 1, next: "dramatic_dark" },
+      { text: "Write 'YOU LEFT THE STOVE ON' on the foggy window. (They didn't, but still.)", dx: 1, dy: -1, next: "petty_chaos" },
+      { text: "Do nothing else tonight. Let them wonder if they imagined it.", dx: -1, dy: 0, next: "subtle_menace" },
+    ],
+  },
+
+  /* ── WATCH BRANCH ── */
+  watch: {
+    scene: "You stand there. Watching. They shiver in their sleep and pull the covers tighter.",
+    detail: "There's something about this moment that makes you feel... something. Is it loneliness? Nostalgia? A deep longing for the life you once had? Or are you just bored? A tear forms in the corner of their eye. Did you do that?",
+    choices: [
+      { text: "Gently pull the blanket up over their shoulder. They'll never know.", dx: -1, dy: 1, next: "helpful_ghost" },
+      { text: "Whisper a single word. Just one. Make it count.", dx: 1, dy: 1, next: "dramatic_dark" },
+      { text: "Leave a cold spot on the other side of the bed, like someone was just lying there.", dx: 0, dy: 1, next: "eerie_sadness" },
+    ],
+  },
+
+  /* ── MAGNETS BRANCH ── */
+  magnets: {
+    scene: "You rearrange the fridge magnets to spell 'I KNOW WHAT YOU DID.'",
+    detail: "(You don't. But they don't know that.) Morning comes. They walk into the kitchen, see the magnets, and go absolutely pale. They call their friend in a panic. 'I think my apartment is haunted OR I'm losing my mind.' This is extremely funny to you. What's your next move?",
+    choices: [
+      { text: "Rearrange them again while they're on the phone. Spell 'LOL.'", dx: 0, dy: -1, next: "petty_chaos" },
+      { text: "Leave the magnets alone for a week. Then do it again. Long game.", dx: -1, dy: -1, next: "subtle_menace" },
+      { text: "Start moving other things. Shoes in the fridge. Keys in the microwave. Escalate.", dx: 1, dy: -1, next: "petty_chaos" },
+    ],
+  },
+
+  /* ── MID-GAME NODES ── */
+  helpful_ghost: {
+    scene: "They wake up to clean dishes. Or a tucked blanket. Something kind they can't explain.",
+    detail: "They don't understand it, but they feel... cared for? In a way that's almost sadder than being scared. They start talking to the empty room. 'Hello? Is someone there?' They're not afraid. They're curious. Maybe even a little hopeful.",
+    choices: [
+      { text: "Answer them. Knock twice. Let this become a thing.", dx: -1, dy: 1, next: "ghost_friendship" },
+      { text: "Stay silent. The mystery is more beautiful than any answer.", dx: 0, dy: 1, next: "ghost_lingers" },
+      { text: "Spell 'YOU DESERVE BETTER DISHES' in fridge magnets.", dx: 0, dy: -1, next: "petty_escalation" },
+    ],
+  },
+
+  petty_chaos: {
+    scene: "Things are escalating and you are having the TIME of your afterlife.",
+    detail: "They've called a friend over. The friend says 'I'm sure there's a logical explanation.' You take this as a personal challenge. Both of them are now in the kitchen, trying to be brave. They've got sage. They're burning SAGE at you. The audacity.",
+    choices: [
+      { text: "Blow the sage out. Make eye contact through a reflection.", dx: 1, dy: 1, next: "sage_confrontation" },
+      { text: "Let the sage work. Pretend to be gone. Come back in three days.", dx: -1, dy: -1, next: "long_game" },
+      { text: "Knock every single thing off one shelf. Just one shelf. Then stop.", dx: 1, dy: -1, next: "petty_escalation" },
+    ],
+  },
+
+  subtle_menace: {
+    scene: "Days pass. Nothing overt happens. But things are... slightly wrong.",
+    detail: "A photo is crooked. The WiFi password stopped working. Their plant turned to face the wall. Nothing they could point to definitively, but the cumulative effect is devastating. They're starting to question everything. You've never felt more powerful.",
+    choices: [
+      { text: "Keep going. One tiny thing a day. Break them slowly.", dx: -1, dy: -1, next: "long_game" },
+      { text: "Build to a crescendo — one BIG thing after all the small ones.", dx: 1, dy: 0, next: "petty_escalation" },
+      { text: "Stop abruptly. The absence of the weirdness will be the scariest part.", dx: -1, dy: 1, next: "ghost_lingers" },
+    ],
+  },
+
+  dramatic_dark: {
+    scene: "The room goes dark. Or a single whisper echoes. Either way: DRAMA.",
+    detail: "They're crying now. Not because you're scary — because there's something deeply unsettling about knowing you're not alone but not being able to see who's there. It's existential. It's raw. You did that. Are you proud?",
+    choices: [
+      { text: "Yes. Show yourself in a mirror for exactly half a second.", dx: 1, dy: 1, next: "sage_confrontation" },
+      { text: "No. Pull back. Leave a flower on the nightstand as an apology.", dx: -1, dy: 1, next: "ghost_friendship" },
+      { text: "Proud? You're just getting started. Play a single piano key at 3am.", dx: 1, dy: 1, next: "main_character_moment" },
+    ],
+  },
+
+  eerie_sadness: {
+    scene: "The cold spot on the bed lingers. They wake up feeling like someone was just there.",
+    detail: "They sit on the edge of the bed for a long time, staring at the indent in the pillow next to them. They're not scared. They're sad in a way they can't explain. You realize this haunting might be less about them and more about you. Huh.",
+    choices: [
+      { text: "Keep coming back. Every night. Same spot. It means something.", dx: -1, dy: 1, next: "ghost_lingers" },
+      { text: "Leave. This got too real. Go haunt a Denny's instead.", dx: 1, dy: -1, next: "petty_escalation" },
+      { text: "Leave one final sign — a song on their phone they didn't queue — and move on.", dx: 0, dy: 1, next: "main_character_moment" },
+    ],
+  },
+
+  /* ── DEEP NODES (step 4) ── */
+  ghost_friendship: {
+    scene: "You knocked. They heard. And now... they're talking to you every night.",
+    detail: "It's become a routine. They come home, sit on the kitchen floor, and tell you about their day. You can't respond with words, but you flicker the lights when something's funny. They laughed last Tuesday and said 'You get me.' Nobody has said that to you — alive or dead — in a very long time. But tonight they brought someone home. A date. What do you do?",
+    choices: [
+      { text: "Nothing. This isn't about you. Let them be happy.", dx: -1, dy: 1, next: "finale_melancholy" },
+      { text: "Flicker the lights AGGRESSIVELY when the date says something dumb.", dx: 0, dy: -1, next: "finale_passive" },
+      { text: "Appear in the hallway mirror. Just for a second. Remind them you're here.", dx: 1, dy: 1, next: "finale_main_character" },
+    ],
+  },
+
+  ghost_lingers: {
+    scene: "Weeks pass. You stay. Not doing much. Just... being here.",
+    detail: "They've stopped being scared. Honestly they've stopped noticing you at all, which is somehow worse. You're a ghost and you're being IGNORED. The existential weight of being invisible — truly invisible, not just overlooked but fundamentally imperceptible — starts to settle in. This is forever, isn't it?",
+    choices: [
+      { text: "Accept it. Haunt quietly. Find peace in proximity.", dx: -1, dy: 1, next: "finale_melancholy" },
+      { text: "Do something drastic. You WILL be perceived.", dx: 1, dy: 0, next: "finale_grudge" },
+      { text: "Write them a letter. In fog. On the bathroom mirror. Pour your ghost heart out.", dx: 1, dy: 1, next: "finale_main_character" },
+    ],
+  },
+
+  petty_escalation: {
+    scene: "You've gone too far and you don't care.",
+    detail: "Every morning: one new thing in the wrong place. Their toothbrush in the fridge. A shoe on top of the TV. All the books on the shelf are now alphabetized by last word of the title. They've started a spreadsheet to track the anomalies. You respect this. But now they've hired a medium. The medium walks in, closes her eyes, and says: 'The spirit is... angry about something small.' SMALL?!",
+    choices: [
+      { text: "It is NOT small. Knock the medium's hat off. This is war.", dx: 1, dy: -1, next: "finale_grudge" },
+      { text: "Actually... yeah, it is kind of small. Have a ghost epiphany. Ascend.", dx: -1, dy: 1, next: "finale_melancholy" },
+      { text: "Rearrange the medium's car keys while she's distracted. New target acquired.", dx: -1, dy: -1, next: "finale_passive" },
+    ],
+  },
+
+  sage_confrontation: {
+    scene: "You blew the sage out. You made eye contact through a reflection. The room is silent.",
+    detail: "Everyone is frozen. The friend is holding a spatula. The person you've been haunting is holding a bundle of extinguished sage. And you — for the first time since you died — are SEEN. It lasts maybe two seconds before they scream. But those two seconds? Electric. You haven't felt this alive since you were alive. Now what?",
+    choices: [
+      { text: "Vanish. Leave them with the memory. They'll never be sure it was real.", dx: 1, dy: 1, next: "finale_main_character" },
+      { text: "Stay visible. Walk toward them slowly. Full horror movie moment.", dx: 1, dy: 0, next: "finale_grudge" },
+      { text: "Flicker all the lights back on and pretend nothing happened.", dx: -1, dy: -1, next: "finale_passive" },
+    ],
+  },
+
+  long_game: {
+    scene: "Three days. You waited three whole days. And now you're back.",
+    detail: "They had just started sleeping with the lights off again. They had just told their therapist 'I think the house stuff was stress-related.' And then this morning their coffee mug was in the bathroom cabinet and every clock in the house was set seven minutes fast. The look on their face? Worth the wait. You understand now that the long game isn't about scaring them. It's about control. Beautiful, patient, meticulous control.",
+    choices: [
+      { text: "Keep the cycle going. Disappear. Return. Disappear. Return. Forever.", dx: -1, dy: -1, next: "finale_passive" },
+      { text: "This time, leave a note. 'I'm not going anywhere.' Let them sit with that.", dx: 0, dy: 1, next: "finale_main_character" },
+      { text: "Actually, ramp it up. You're done being subtle.", dx: 1, dy: -1, next: "finale_grudge" },
+    ],
+  },
+
+  main_character_moment: {
+    scene: "A single piano key. 3am. The note hangs in the dark.",
+    detail: "You didn't even know there was a piano in the den. But here you are, pressing a single key in the pitch dark like you're the opening credits of a prestige TV show. They're standing in the doorway now. Not screaming. Not running. Just... watching. You realize this is the most dramatic you've ever been — including when you were alive. You have one more move before the sun comes up.",
+    choices: [
+      { text: "Play a whole chord. Go out with a statement.", dx: 1, dy: 1, next: "finale_main_character" },
+      { text: "Stop playing. Let the silence after the note be the real haunting.", dx: -1, dy: 1, next: "finale_melancholy" },
+      { text: "Play 'Heart and Soul' with one finger. Break the tension. Be kind.", dx: -1, dy: -1, next: "finale_passive" },
+    ],
+  },
+
+  /* ── FINALES ── */
+  finale_passive: { scene: "FINAL", detail: "", choices: [] },
+  finale_melancholy: { scene: "FINAL", detail: "", choices: [] },
+  finale_grudge: { scene: "FINAL", detail: "", choices: [] },
+  finale_main_character: { scene: "FINAL", detail: "", choices: [] },
+};
+
+function getResult(x, y) {
+  if (x <= 0 && y <= 0) return "The Passive-Aggressive Poltergeist";
+  if (x <= 0 && y > 0) return "The Melancholy Apparition";
+  if (x > 0 && y <= 0) return "The Ghost of Grudges Past";
+  return "The Main Character Ghost";
+}
+
+/* ─── PARTICLES ─── */
+const useRef = (init) => {
+  const ref = useState(() => ({ current: init }))[0];
+  return ref;
+};
+
+function GhostParticles() {
+  const canvasRef = useRef(null);
+  const particlesRef = useRef([]);
+  const animRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let w = (canvas.width = window.innerWidth);
+    let h = (canvas.height = window.innerHeight);
+    for (let i = 0; i < 25; i++) {
+      particlesRef.current.push({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 2 + 0.5,
+        dx: (Math.random() - 0.5) * 0.3, dy: -Math.random() * 0.4 - 0.1,
+        opacity: Math.random() * 0.2 + 0.03,
+      });
+    }
+    const animate = () => {
+      ctx.clearRect(0, 0, w, h);
+      particlesRef.current.forEach((p) => {
+        p.x += p.dx; p.y += p.dy;
+        if (p.y < -10) p.y = h + 10;
+        if (p.x < -10) p.x = w + 10;
+        if (p.x > w + 10) p.x = -10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${p.opacity})`;
+        ctx.fill();
+      });
+      animRef.current = requestAnimationFrame(animate);
+    };
+    animate();
+    const handleResize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; };
+    window.addEventListener("resize", handleResize);
+    return () => { cancelAnimationFrame(animRef.current); window.removeEventListener("resize", handleResize); };
+  }, []);
+  return <canvas ref={canvasRef} style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 0 }} />;
+}
+
+/* ─── FADE IN ─── */
+function FadeIn({ children, delay = 0 }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setVisible(true), delay); return () => clearTimeout(t); }, [delay]);
+  return (
+    <div style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(20px)", transition: "all 0.7s cubic-bezier(0.23, 1, 0.32, 1)" }}>
+      {children}
+    </div>
+  );
+}
+
+/* ─── RADAR CHART ─── */
+function RadarChart({ stats, color, size = 300 }) {
+  const [animProgress, setAnimProgress] = useState(0);
+  useEffect(() => {
+    let start = null;
+    const duration = 1200;
+    const tick = (ts) => {
+      if (!start) start = ts;
+      const p = Math.min((ts - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setAnimProgress(eased);
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    const delay = setTimeout(() => requestAnimationFrame(tick), 400);
+    return () => clearTimeout(delay);
+  }, []);
+
+  const labels = Object.keys(stats);
+  const values = Object.values(stats);
+  const cx = size / 2;
+  const cy = size / 2;
+  const maxR = size * 0.38;
+  const angleStep = (2 * Math.PI) / labels.length;
+  const startAngle = -Math.PI / 2;
+
+  const getPoint = (i, r) => {
+    const angle = startAngle + i * angleStep;
+    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+  };
+
+  const rings = [0.25, 0.5, 0.75, 1.0];
+
+  const dataPoints = values.map((v, i) => getPoint(i, (v / 100) * maxR * animProgress));
+  const pathD = dataPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${p[1]}`).join(" ") + "Z";
+
+  return (
+    <div style={{ position: "relative", width: size, height: size, margin: "0 auto" }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ width: "100%", height: "100%" }}>
+        {/* Rings */}
+        {rings.map((r, i) => (
+          <polygon
+            key={i}
+            points={labels.map((_, j) => getPoint(j, maxR * r).join(",")).join(" ")}
+            fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1"
+          />
+        ))}
+        {/* Spokes */}
+        {labels.map((_, i) => {
+          const [ex, ey] = getPoint(i, maxR);
+          return <line key={i} x1={cx} y1={cy} x2={ex} y2={ey} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />;
+        })}
+        {/* Data polygon */}
+        <polygon points={dataPoints.map((p) => p.join(",")).join(" ")} fill={color + "20"} stroke={color} strokeWidth="1.5" />
+        {/* Data dots */}
+        {dataPoints.map((p, i) => (
+          <circle key={i} cx={p[0]} cy={p[1]} r="3" fill={color} opacity={animProgress} />
+        ))}
+      </svg>
+      {/* Labels */}
+      {labels.map((label, i) => {
+        const [lx, ly] = getPoint(i, maxR + 28);
+        const val = Math.round(values[i] * animProgress);
+        return (
+          <div key={label} style={{
+            position: "absolute",
+            left: lx, top: ly, transform: "translate(-50%, -50%)",
+            textAlign: "center", pointerEvents: "none",
+          }}>
+            <div style={{
+              fontFamily: "'Space Mono', monospace", fontSize: "0.5rem",
+              textTransform: "uppercase", letterSpacing: "1px", color: "#666", lineHeight: 1.2,
+              marginBottom: "1px",
+            }}>
+              {label}
+            </div>
+            <div style={{
+              fontFamily: "'Space Mono', monospace", fontSize: "0.6rem",
+              color: color, fontWeight: 700, opacity: animProgress,
+            }}>
+              {val}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── INTRO ─── */
+function Intro({ onStart }) {
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem", textAlign: "center", position: "relative", zIndex: 1 }}>
+      <FadeIn delay={200}>
+        <h1 style={{
+          fontFamily: "'Playfair Display', Georgia, serif",
+          fontSize: "clamp(2.2rem, 7vw, 4rem)",
+          fontWeight: 900, lineHeight: 1.05, marginBottom: "0.75rem", color: "#f0f0f0",
+        }}>
+          What Kind of Ghost<br />Would You Be?
+        </h1>
+      </FadeIn>
+      <FadeIn delay={400}>
+        <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: "1rem", lineHeight: 1.8, color: "#777", maxWidth: "400px", marginBottom: "2.5rem" }}>
+          A choose-your-own-adventure haunting assessment.
+        </p>
+      </FadeIn>
+      <FadeIn delay={600}>
+        <button onClick={onStart} style={{
+          fontFamily: "'Space Mono', monospace", fontSize: "0.8rem", fontWeight: 700,
+          textTransform: "uppercase", letterSpacing: "2px", padding: "1rem 2.5rem",
+          background: "transparent", color: "#f0f0f0", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer", transition: "all 0.3s ease",
+        }}
+          onMouseEnter={(e) => { e.target.style.background = "rgba(255,255,255,0.05)"; e.target.style.borderColor = "rgba(255,255,255,0.4)"; }}
+          onMouseLeave={(e) => { e.target.style.background = "transparent"; e.target.style.borderColor = "rgba(255,255,255,0.2)"; }}
+        >
+          Begin your afterlife →
+        </button>
+      </FadeIn>
+    </div>
+  );
+}
+
+/* ─── SCENE ─── */
+function SceneView({ node, onChoice, stepNum }) {
+  const [revealed, setRevealed] = useState(false);
+  const [choiceVisible, setChoiceVisible] = useState(false);
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    setRevealed(false); setChoiceVisible(false); setSelected(null);
+    setTimeout(() => setRevealed(true), 100);
+    setTimeout(() => setChoiceVisible(true), 800);
+  }, [node.scene]);
+
+  const handleChoice = (idx) => {
+    if (selected !== null) return;
+    setSelected(idx);
+    setTimeout(() => onChoice(node.choices[idx]), 700);
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+      padding: "1.5rem", position: "relative", zIndex: 1,
+      opacity: revealed ? 1 : 0, transform: revealed ? "translateY(0)" : "translateY(20px)",
+      transition: "all 0.6s cubic-bezier(0.23, 1, 0.32, 1)",
+    }}>
+      <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "0.55rem", textTransform: "uppercase", letterSpacing: "4px", color: "#555", marginBottom: "2rem" }}>
+        Scenario {stepNum}
+      </div>
+      <h2 style={{
+        fontFamily: "'Playfair Display', Georgia, serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)",
+        fontWeight: 900, color: "#f0f0f0", textAlign: "center", maxWidth: "580px", lineHeight: 1.3, marginBottom: "1rem",
+      }}>
+        {node.scene}
+      </h2>
+      <p style={{
+        fontFamily: "'DM Sans', sans-serif", fontSize: "0.95rem", lineHeight: 1.8,
+        color: "#aaa", textAlign: "center", maxWidth: "540px", marginBottom: "2.5rem",
+      }}>
+        {node.detail}
+      </p>
+      <div style={{
+        display: "flex", flexDirection: "column", gap: "0.6rem", width: "100%", maxWidth: "520px",
+        opacity: choiceVisible ? 1 : 0, transform: choiceVisible ? "translateY(0)" : "translateY(15px)",
+        transition: "all 0.5s ease 0.3s",
+      }}>
+        {node.choices.map((choice, idx) => {
+          const isSelected = selected === idx;
+          const isOther = selected !== null && selected !== idx;
+          return (
+            <button key={idx} onClick={() => handleChoice(idx)} style={{
+              fontFamily: "'DM Sans', sans-serif", fontSize: "0.9rem", padding: "1rem 1.25rem",
+              background: isSelected ? "rgba(168, 230, 207, 0.08)" : "rgba(255,255,255,0.02)",
+              color: isOther ? "#444" : isSelected ? "#A8E6CF" : "#ccc",
+              border: `1px solid ${isSelected ? "rgba(168,230,207,0.3)" : "rgba(255,255,255,0.06)"}`,
+              borderRadius: "2px", cursor: selected !== null ? "default" : "pointer", textAlign: "left",
+              transition: "all 0.35s ease",
+              transform: isSelected ? "scale(1.01)" : isOther ? "scale(0.98)" : "scale(1)",
+              opacity: isOther ? 0.3 : 1, lineHeight: 1.5,
+            }}
+              onMouseEnter={(e) => { if (selected === null) { e.target.style.borderColor = "rgba(255,255,255,0.15)"; e.target.style.background = "rgba(255,255,255,0.04)"; } }}
+              onMouseLeave={(e) => { if (selected === null) { e.target.style.borderColor = "rgba(255,255,255,0.06)"; e.target.style.background = "rgba(255,255,255,0.02)"; } }}
+            >
+              {choice.text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ─── RESULT ─── */
+function ResultView({ resultName }) {
+  const result = GHOST_RESULTS[resultName];
+
+  return (
+    <div style={{
+      minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+      padding: "2rem 1.5rem", textAlign: "center", position: "relative", zIndex: 1,
+    }}>
+      {/* Header */}
+      <FadeIn delay={200}>
+        <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "0.5rem", textTransform: "uppercase", letterSpacing: "5px", color: "#555", marginBottom: "1.5rem" }}>
+          Spectral Profile
+        </div>
+        <div style={{ fontSize: "3.5rem", marginBottom: "0.5rem" }}>{result.emoji}</div>
+        <h2 style={{
+          fontFamily: "'Playfair Display', Georgia, serif", fontSize: "clamp(1.8rem, 5vw, 2.8rem)",
+          fontWeight: 900, color: result.color, marginBottom: "0.4rem", lineHeight: 1.15,
+        }}>
+          {resultName}
+        </h2>
+        <p style={{
+          fontFamily: "'DM Sans', sans-serif", fontSize: "0.95rem",
+          color: "#888", fontStyle: "italic", marginBottom: "2.5rem",
+        }}>
+          {result.tagline}
+        </p>
+      </FadeIn>
+
+      {/* Radar Chart */}
+      <FadeIn delay={600}>
+        <RadarChart stats={result.stats} color={result.color} size={320} />
+      </FadeIn>
+
+      {/* Field Notes */}
+      <FadeIn delay={1600}>
+        <div style={{
+          maxWidth: "500px", width: "100%", padding: "1.5rem",
+          background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)",
+          borderRadius: "2px", marginTop: "2.5rem", textAlign: "left",
+        }}>
+          <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "0.5rem", textTransform: "uppercase", letterSpacing: "3px", color: result.color, marginBottom: "0.75rem" }}>
+            📋 Field Notes
+          </div>
+          <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: "0.88rem", lineHeight: 1.85, color: "#888", fontStyle: "italic" }}>
+            {result.scienceNote}
+          </p>
+        </div>
+      </FadeIn>
+
+      {/* Die Again */}
+      <FadeIn delay={2200}>
+        <button onClick={() => window.location.reload()} style={{
+          marginTop: "2rem", fontFamily: "'Space Mono', monospace", fontSize: "0.65rem",
+          textTransform: "uppercase", letterSpacing: "2px", padding: "0.7rem 1.5rem",
+          background: "transparent", color: "#555", border: "1px solid #333", cursor: "pointer", transition: "all 0.3s ease",
+        }}
+          onMouseEnter={(e) => { e.target.style.color = result.color; e.target.style.borderColor = result.color; }}
+          onMouseLeave={(e) => { e.target.style.color = "#555"; e.target.style.borderColor = "#333"; }}
+        >
+          Die again (retake quiz)
+        </button>
+      </FadeIn>
+    </div>
+  );
+}
+
+/* ─── TRANSITION ─── */
+function TransitionScreen({ onDone }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    setTimeout(() => setVisible(true), 100);
+    const t = setTimeout(onDone, 2200);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div style={{
+      minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
+      padding: "2rem", position: "relative", zIndex: 1, opacity: visible ? 1 : 0, transition: "opacity 0.8s ease",
+    }}>
+      <p style={{ fontFamily: "'Space Mono', monospace", fontSize: "0.75rem", color: "#555", textTransform: "uppercase", letterSpacing: "3px", textAlign: "center" }}>
+        Analyzing spectral signature...
+      </p>
+    </div>
+  );
+}
+
+/* ─── APP ─── */
+export default function App() {
+  const [phase, setPhase] = useState("intro");
+  const [currentNodeId, setCurrentNodeId] = useState("start");
+  const [scores, setScores] = useState({ x: 0, y: 0 });
+  const [stepNum, setStepNum] = useState(1);
+
+  const handleStart = () => setPhase("scene");
+
+  const handleChoice = useCallback((choice) => {
+    const newScores = { x: scores.x + choice.dx, y: scores.y + choice.dy };
+    setScores(newScores);
+    const nextNode = STORY_TREE[choice.next];
+    if (nextNode.scene === "FINAL") {
+      setPhase("transition");
+    } else {
+      setCurrentNodeId(choice.next);
+      setStepNum((s) => s + 1);
+    }
+  }, [scores]);
+
+  const resultName = getResult(scores.x, scores.y);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#111119", color: "#f0f0f0", position: "relative", overflow: "hidden" }}>
+      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+      <GhostParticles />
+      {phase === "intro" && <Intro onStart={handleStart} />}
+      {phase === "scene" && <SceneView key={currentNodeId} node={STORY_TREE[currentNodeId]} onChoice={handleChoice} stepNum={stepNum} />}
+      {phase === "transition" && <TransitionScreen onDone={() => setPhase("result")} />}
+      {phase === "result" && <ResultView resultName={resultName} />}
+    </div>
+  );
+}
